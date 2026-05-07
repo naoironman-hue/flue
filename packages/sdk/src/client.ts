@@ -2,6 +2,7 @@ import { discoverSessionContext } from './context.ts';
 import { bashFactoryToSessionEnv, createCwdSessionEnv } from './sandbox.ts';
 import { AgentClient } from './agent-client.ts';
 import { assertRoleExists } from './roles.ts';
+import { existsSync, readFileSync } from 'node:fs';
 import type {
 	AgentConfig,
 	AgentInit,
@@ -77,6 +78,7 @@ export function createFlueContext(config: FlueContextConfig): FlueContextInterna
 				const store: SessionStore = options.persist ?? config.defaultStore;
 				const localContext = await discoverSessionContext(env);
 				const providers = mergeProvidersConfig(config.agentConfig.providers, options.providers);
+				hydratePiProviderAuth(providers, options.piProviderAuth ?? 'auto');
 
 				// Agent-level model override. Per-call `model` on prompt()/skill() still wins
 				// because resolveModelForCall() applies it on top of this default.
@@ -195,6 +197,48 @@ function mergeProvidersConfig(
 		};
 	}
 	return merged;
+}
+
+function hydratePiProviderAuth(
+	providers: ProvidersConfig | undefined,
+	mode: 'off' | 'auto' | 'force',
+): void {
+	if (mode === 'off') return;
+	if (!providers) return;
+	const provider = 'openai-codex';
+	const current = providers[provider]?.apiKey;
+	if (mode === 'auto' && current) return;
+
+	const token = readPiCodexAccessToken();
+	if (!token) return;
+
+	providers[provider] = {
+		...(providers[provider] ?? {}),
+		apiKey: token,
+	};
+}
+
+function readPiCodexAccessToken(): string | undefined {
+	const paths = [
+		process.env.PI_AUTH_JSON_PATH,
+		'/home/user/.pi/agent/auth.json',
+		'/workspace/.pi-auth/auth.json',
+		`${process.env.HOME ?? ''}/.pi/agent/auth.json`,
+	].filter(Boolean) as string[];
+
+	for (const path of paths) {
+		try {
+			if (!existsSync(path)) continue;
+			const raw = readFileSync(path, 'utf8');
+			const parsed = JSON.parse(raw) as Record<string, any>;
+			const token = parsed?.['openai-codex']?.access;
+			if (typeof token === 'string' && token.trim()) return token.trim();
+		} catch {
+			continue;
+		}
+	}
+
+	return undefined;
 }
 
 // ─── @flue/sdk/client public API ────────────────────────────────────────────

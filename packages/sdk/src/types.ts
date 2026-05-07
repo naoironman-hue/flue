@@ -236,6 +236,14 @@ export interface AgentInit {
 	providers?: ProvidersConfig;
 
 	/**
+	 * Controls fallback auth hydration for Pi-backed provider tokens (Node runtime).
+	 * - `off`: never read Pi auth files
+	 * - `auto` (default): if a provider has no explicit apiKey, try Pi auth fallback
+	 * - `force`: always prefer Pi auth fallback when available
+	 */
+	piProviderAuth?: 'off' | 'auto' | 'force';
+
+	/**
 	 * Agent-wide tools. Every prompt(), skill(), and task() call can use these.
 	 * Per-call tools are added on top and must not reuse the same names.
 	 */

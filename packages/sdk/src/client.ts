@@ -77,7 +77,7 @@ export function createFlueContext(config: FlueContextConfig): FlueContextInterna
 				const env = options.cwd ? createCwdSessionEnv(baseEnv, options.cwd) : baseEnv;
 				const store: SessionStore = options.persist ?? config.defaultStore;
 				const localContext = await discoverSessionContext(env);
-				const providers = mergeProvidersConfig(config.agentConfig.providers, options.providers);
+				const providers = mergeProvidersConfig(config.agentConfig.providers, options.providers) ?? {};
 				hydratePiProviderAuth(providers, options.piProviderAuth ?? 'auto');
 
 				// Agent-level model override. Per-call `model` on prompt()/skill() still wins
@@ -204,8 +204,8 @@ function hydratePiProviderAuth(
 	mode: 'off' | 'auto' | 'force',
 ): void {
 	if (mode === 'off') return;
-	if (!providers) return;
 	const provider = 'openai-codex';
+	if (!providers) return;
 	const current = providers[provider]?.apiKey;
 	if (mode === 'auto' && current) return;
 
